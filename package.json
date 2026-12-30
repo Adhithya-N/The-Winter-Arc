@@ -1,0 +1,12 @@
+{
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node --test core.test.js server.test.js",
+    "test:browser": "node browser.test.js",
+    "test:ai": "node browser.test.js --real"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

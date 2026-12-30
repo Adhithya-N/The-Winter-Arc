@@ -1,0 +1,5 @@
+.env
+*.sqlite*
+.chrome-test/
+node_modules/
+.local-ai/
