@@ -3,3 +3,12 @@
 .chrome-test/
 node_modules/
 .local-ai/
+
+cloud-public/
+.wrangler/
+.dev.vars
+cloud/wrangler.jsonc
+
+private-access-key.txt
+private-account*/
+account.sql

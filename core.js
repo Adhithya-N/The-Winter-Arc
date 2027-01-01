@@ -1,7 +1,23 @@
+import {legendById,legends} from './legends.js'
 export const date = t => new Date(t+19800000).toISOString().slice(0,10)
 export const shift = (d,n) => date(Date.parse(d)+n*86400000)
 export const monday = d => shift(d,-((new Date(d).getUTCDay()+6)%7))
 export const span = (a,b) => (Date.parse(b)-Date.parse(a))/86400000
+// Anchor the challenge to the calendar, not to app installation or completed habits.
+// Journal dates are independent of the fixed 2027 challenge.
+export const JOURNAL_MIN='1900-01-01',JOURNAL_MAX='2099-12-31'
+export function validJournalDate(d){
+ if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<JOURNAL_MIN||d>JOURNAL_MAX)return false
+ const t=Date.parse(d+'T00:00:00Z')
+ return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===d
+}
+export const ARC_START='2027-01-01'
+const arcDateFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long',year:'numeric'})
+const arcTimeFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
+export function arcClock(instant){
+ const day=date(instant),elapsed=span(ARC_START,day)
+ return {date:day,label:arcDateFormat.format(instant),time:arcTimeFormat.format(instant),dayNumber:Math.max(0,elapsed+1),daysUntil:Math.max(0,-elapsed)}
+}
 export function periodEnd(start,months){
  const date=new Date(start)
  const day=date.getUTCDate()
@@ -11,9 +27,9 @@ export function periodEnd(start,months){
  date.setUTCDate(Math.min(day-1,last))
  return date.toISOString().slice(0,10)
 }
-export const species = {Pine:0,Fir:30,Maple:60,Sakura:90,Birch:120}
+export const species = {Pine:0,Fir:30,Maple:60,Sakura:90,Birch:120,Oak:150,Willow:180,Cedar:210,Redwood:260,Jacaranda:320}
 export const initial = () => ({
- settings:{focus:25,breath:2,coin:1,diamond:5,bonus:10,weekly:100,minutes:90,habitWeight:60,focusWeight:40,goal:'Build consistent study habits',rewards:'Watch a movie\nEat outside\nBuy a gift\nRecreation time',consequences:'Plan tomorrow for 10 minutes\nOrganize my desk\nReview distractions\nSchedule one study block',ai:true,journal:false},
+ settings:{focus:25,breath:2,coin:1,diamond:5,bonus:10,weekly:100,minutes:90,habitWeight:60,focusWeight:40,goal:'Build consistent study habits',rewards:'Watch a movie\nEat outside\nBuy a gift\nRecreation time',consequences:'Plan tomorrow for 10 minutes\nOrganize my desk\nReview distractions\nSchedule one study block',ai:true,journal:false,hostedAI:false,hostedJournal:false},
  habits:[['LeetCode',5,'problems','code','#f5b35e'],['Hydration',3,'liters','drop','#63bafa'],['Deep study',4,'hours','book','#b795fa']].map(([name,target,unit,icon,color],id)=>({id,name,target,unit,icon,color,animation:'pulse',enabled:true,days:'1234560'})),
  days:{},weeks:{},entries:{},sessions:[],ledger:[],unlocked:['Pine'],tree:'Pine',notes:[],missions:[],chat:[],reviews:{},timer:null
 })
@@ -80,6 +96,8 @@ export function act(s,a,now){
    require(items.length>=2&&items.length<=16&&items.every(x=>x.length<=90))
    next[k]=items.join('\n')
   }
+  // Separate explicit cloud-sharing consent from the legacy local-model preference.
+  for(const k of ['hostedAI','hostedJournal'])if(Object.hasOwn(a.data,k))next[k]=a.data[k]===true
   s.settings=next
   if(!day.focus&&!day.diamonds&&!day.habits.some(h=>h.value))Object.assign(day.settings,next)
   if(!earned(s,monday(d))&&!w.result)Object.assign(w,{target:next.weekly,rewards:next.rewards,consequences:next.consequences})
@@ -122,14 +140,34 @@ export function act(s,a,now){
    s.unlocked.push(a.tree)
   }
   s.tree=a.tree
- }else if(a.type==='note')s.notes.unshift({id:id(),date:d,text:string(a.text),status:'pending'})
+ }else if(a.type==='note'){
+  const note=string(a.text)
+  require(note.length<=2000)
+  s.notes.unshift({id:id(),date:d,text:note,status:'pending',createdAt:now,sessionId:t?.id||null})
+ }else if(a.type==='editNote'){
+  const n=s.notes.find(x=>x.id===a.id)
+  require(n)
+  const note=string(a.text)
+  require(note.length<=2000)
+  n.text=note
+  n.updatedAt=now
+ }
  else if(a.type==='mark'){
   const n=s.notes.find(x=>x.id===a.id)
-  require(n&&['done','later','discarded'].includes(a.status))
+  require(n&&['pending','done','later','discarded'].includes(a.status))
   n.status=a.status
+  n.updatedAt=now
  }else if(a.type==='entry'){
-  require(/^2027-\d\d-\d\d$/.test(a.date)&&shift(a.date,0)===a.date)
-  s.entries[a.date]=string(a.text)
+  require(validJournalDate(a.date))
+  const entry=string(a.text)
+  if(a.title!==undefined||a.mood!==undefined){
+   const title=String(a.title??'').trim()
+   const mood=String(a.mood??'')
+   require(title.length<=100&&['','Great','Good','Okay','Low','Difficult'].includes(mood))
+   s.entryMeta??={}
+   s.entryMeta[a.date]={title,mood,updatedAt:now}
+  }
+  s.entries[a.date]=entry
  }else if(a.type==='mission'){
   if(!(a.start>='2027-01-01'&&a.end<='2027-12-31'&&a.start<=a.end&&a.end>=d&&shift(a.start,0)===a.start&&shift(a.end,0)===a.end))throw Error('Choose a valid period in 2027 ending today or later.')
   const period=a.period||'Custom'
@@ -154,6 +192,31 @@ export function act(s,a,now){
   const items=(win?week.rewards:week.consequences).split('\n')
   const index=crypto.getRandomValues(new Uint32Array(1))[0]%items.length
   week.result={win,index,text:items[index]}
+ }else if(a.type==='mindsetMentor'){
+  require(a.id===''||!!legendById(a.id))
+  const hidden=s.mindset?.hidden||[]
+  require(!hidden.includes(a.id))
+  s.mindset??={}
+  s.mindset.mentor=a.id
+ }else if(a.type==='mindsetSave'){
+  require(!!legendById(a.id))
+  s.mindset??={}
+  const saved=new Set(s.mindset.saved||[])
+  if(saved.has(a.id))saved.delete(a.id);else saved.add(a.id)
+  s.mindset.saved=[...saved]
+ }else if(a.type==='mindsetHide'){
+  require(!!legendById(a.id))
+  s.mindset??={}
+  const hidden=new Set(s.mindset.hidden||[])
+  if(hidden.has(a.id))hidden.delete(a.id)
+  else{require(hidden.size<legends.length-1);hidden.add(a.id)}
+  s.mindset.hidden=[...hidden]
+  if(hidden.has(s.mindset.mentor))s.mindset.mentor=''
+ }else if(a.type==='mindsetPurpose'){
+  require(typeof a.why==='string'&&typeof a.commitment==='string'&&a.why.length<=1500&&a.commitment.length<=1500)
+  s.mindset??={}
+  s.mindset.why=a.why.trim()
+  s.mindset.commitment=a.commitment.trim()
  }else if(a.type==='challenge'){
   const c=day.challenge
   require(c&&({offered:['accepted','skipped'],accepted:['done','skipped']}[c.status]||[]).includes(a.status))

@@ -2,9 +2,11 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "test": "node --test core.test.js server.test.js",
+    "test": "node --test core.test.js server.test.js ui.test.js coach.test.js",
     "test:browser": "node browser.test.js",
-    "test:ai": "node browser.test.js --real"
+    "test:ai": "node verify-ai.js",
+    "build:cloud": "node cloud/build-assets.js",
+    "test:cloud": "node --test cloud/cloud.test.js cloud/auth.test.js cloud/auth-ui.test.js cloud/ai.test.js"
   },
   "engines": {
     "node": ">=24"

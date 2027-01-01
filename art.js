@@ -1,9 +1,16 @@
 const tau=Math.PI*2
 const skies=new Map()
-export function landscape(canvas,light){
+const daylight={
+ Glacier:{sky:['#769bcf','#a8c3ed','#ccd6ec'],fade:'#cbdef5',sun:'#c4e7ff',ridge:['#506aab','#b4c9eb'],secondary:['#3c5d8d','#92b5df'],foreground:['#3c6488','#8cc1c9'],trees:['#315f73','#244758','#193848'],snow:'#315f9f'},
+ Aurora:{sky:['#6faeae','#8bbacb','#b9dfcf'],fade:'#bfe3df',sun:'#d8f3dc',ridge:['#527e9c','#c1c4ea'],secondary:['#3b748b','#96cbd0'],foreground:['#2a6d6a','#8dc4b8'],trees:['#286961','#204d4f','#163b43'],snow:'#206f75'},
+ Sunrise:{sky:['#9479c9','#c8a4d7','#e4c1e3'],fade:'#d6c8ed',sun:'#f4d3ed',ridge:['#7566a9','#d5addb'],secondary:['#564d8a','#b8a1d8'],foreground:['#52447f','#ae93c4'],trees:['#584f88','#453965','#352b58'],snow:'#73529d'}
+}
+export function landscape(canvas,light,palette='Glacier'){
  const c=canvas.getContext('2d'),w=canvas.width=1800,h=canvas.height=420
- if(skies.has(light)){
-  c.drawImage(skies.get(light),0,0)
+ const color=daylight[palette]||daylight.Glacier
+ const key=light?'light-'+(daylight[palette]?palette:'Glacier'):'dark'
+ if(skies.has(key)){
+  c.drawImage(skies.get(key),0,0)
   return
  }
  let seed=248
@@ -14,11 +21,11 @@ export function landscape(canvas,light){
   colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
   return g
  }
- c.fillStyle=gradient(0,h,light?['#85b4dd','#ffded0','#f4e2c9']:['#0c2141','#315887','#e69384','#ffd8ae'])
+ c.fillStyle=gradient(0,h,light?color.sky:['#0c2141','#315887','#e69384','#ffd8ae'])
  c.fillRect(0,0,w,h)
  const x=1350,y=123
  const glow=c.createRadialGradient(x,y,0,x,y,285)
- glow.addColorStop(0,'#ffedcb99')
+ glow.addColorStop(0,light?color.sun+'aa':'#ffedcb99')
  glow.addColorStop(1,'#ffbd9b00')
  c.fillStyle=glow
  c.fillRect(0,0,w,h)
@@ -26,7 +33,7 @@ export function landscape(canvas,light){
   c.fillStyle='rgba(255,255,255,'+random()*.7+')'
   c.fillRect(random()*w,random()*235,random()*2,1.5)
  }
- c.fillStyle='#fff4db'
+ c.fillStyle=light?color.sun:'#fff4db'
  c.beginPath()
  c.arc(x,y,57,0,tau)
  c.fill()
@@ -58,19 +65,20 @@ export function landscape(canvas,light){
   }
   return heights
  }
- ridge([170,200,140,220,165,240,180,222,185,245,196,175,220],['#647ca3','#f3afa1'],true)
- ridge([210,160,220,250,175,241,138,203,114,245,218,158,128],['#304d77','#ab8392'],true)
- ridge([200,225,191,256,270,204,292,265,250,282,241,211,163],['#19385b','#5a789f'])
+ ridge([170,200,140,220,165,240,180,222,185,245,196,175,220],light?color.ridge:['#647ca3','#f3afa1'],true)
+ ridge([210,160,220,250,175,241,138,203,114,245,218,158,128],light?color.secondary:['#304d77','#ab8392'],true)
+ ridge([200,225,191,256,270,204,292,265,250,282,241,211,163],light?color.foreground:['#19385b','#5a789f'])
+ const forestColors=light?color.trees:['#172f51','#102443','#071524']
  for(let k=0;k<3;k++){
-  const line=ridge([180,218,265,273,308,312,340,330,322,341,300,245,220].map(v=>v+k*43),['#172f51','#102443','#071524'].slice(k,k+1))
+  const line=ridge([180,218,265,273,308,312,340,330,322,341,300,245,220].map(v=>v+k*43),forestColors.slice(k,k+1))
   for(let i=0;i<w;i+=3+random()*9){
    const size=(15+random()*75)*(k+1)*.65
-   pine(c,i,line[Math.floor(i)]+9,size,['#172f51','#102443','#071524'][k])
+   pine(c,i,line[Math.floor(i)]+9,size,forestColors[k])
   }
  }
  const fade=c.createLinearGradient(0,0,1170,0)
- fade.addColorStop(0,light?'#e1efffff':'#091426ff')
- fade.addColorStop(.4,light?'#e1efffe3':'#091426d9')
+ fade.addColorStop(0,light?color.fade+'ff':'#091426ff')
+ fade.addColorStop(.4,light?color.fade+'e3':'#091426d9')
  fade.addColorStop(1,'#0a162900')
  c.fillStyle=fade
  c.fillRect(0,0,w,h)
@@ -78,7 +86,7 @@ export function landscape(canvas,light){
  cached.width=w
  cached.height=h
  cached.getContext('2d').drawImage(canvas,0,0)
- skies.set(light,cached)
+ skies.set(key,cached)
 }
 function pine(c,x,y,size,color){
  c.fillStyle=color
@@ -103,9 +111,36 @@ export function tree(canvas,type,growth=1){
  c.scale(scale,scale)
  c.fillStyle='#987359'
  c.fillRect(-5,-94,10,94)
- const colors={Pine:'#32c7a0',Fir:'#88c8e8',Maple:'#ff9256',Sakura:'#fca6ba',Birch:'#f4cc61'}
+ const colors={Pine:'#32c7a0',Fir:'#88c8e8',Maple:'#ff9256',Sakura:'#fca6ba',Birch:'#f4cc61',Oak:'#81b56b',Willow:'#9bc7a0',Cedar:'#5bb6b4',Redwood:'#b87457',Jacaranda:'#a692e8'}
  const color=colors[type]
- if(type==='Pine'||type==='Fir'){
+ if(type==='Cedar'||type==='Redwood'){
+  const tall=type==='Redwood'
+  c.fillStyle=tall?'#a7654b':'#987359'
+  c.fillRect(tall?-8:-5,-144,tall?16:10,144)
+  for(let i=0;i<9;i++){
+   const y=-157+i*14,b=(tall?8:14)+i*(tall?3.5:7)
+   c.beginPath();c.moveTo(0,y);c.lineTo(-b,y+43);c.lineTo(0,y+33);c.lineTo(b,y+43);c.closePath()
+   c.fillStyle=i%2?color:tall?'#457b67':'#3c8d8e';c.fill()
+  }
+ }else if(type==='Willow'){
+  c.strokeStyle='#779d73';c.lineWidth=2
+  for(let i=0;i<19;i++){
+   const a=(i-9)*.14,x=Math.sin(a)*55
+   c.beginPath();c.moveTo(0,-116);c.quadraticCurveTo(x*1.4,-150, x,-45+Math.abs(x)*.22);c.stroke()
+  }
+  for(let i=0;i<38;i++){
+   const x=Math.sin(i*2.4)*Math.sqrt(i)*8,y=-111+Math.cos(i*2.4)*Math.sqrt(i)*4
+   c.fillStyle=i%3?color:'#c5d999';c.beginPath();c.ellipse(x,y,12,20,.35,0,tau);c.fill()
+  }
+ }else if(type==='Oak'||type==='Jacaranda'){
+  c.strokeStyle='#876747';c.lineWidth=5
+  for(const x of [-40,0,40]){c.beginPath();c.moveTo(0,-60);c.lineTo(x,-112);c.stroke()}
+  for(let i=0;i<38;i++){
+   const a=i*2.4,r=Math.sqrt(i)*8.2
+   c.fillStyle=i%4?color:type==='Oak'?'#bad289':'#d6c6fa'
+   c.beginPath();c.ellipse(r*Math.cos(a),-108+r*Math.sin(a)*.72,15,12,0,0,tau);c.fill()
+  }
+ }else if(type==='Pine'||type==='Fir'){
   for(let i=0;i<6;i++){
    const y=-151+i*18,b=14+i*9
    c.beginPath()
@@ -153,7 +188,7 @@ export function snow(canvas){
   c.clearRect(0,0,w,h)
   if(document.body.classList.contains('still')||matchMedia('(prefers-reduced-motion: reduce)').matches)return
   const light=document.body.classList.contains('light')
-  c.fillStyle=light?'#5781ab':'#effaff'
+  c.fillStyle=light?(daylight[document.body.dataset.palette]||daylight.Glacier).snow:'#effaff'
   for(const f of flakes){
    f.y-=dt*(7+f.r*9)
    if(f.y<-6)f.y=h+5

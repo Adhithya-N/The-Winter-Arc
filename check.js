@@ -16,6 +16,11 @@ async function check(){
  click('.login button')
  for(let i=0;i<100&&!q('nav');i++)await wait(25)
  assert(q('nav'),'Private sign-in')
+ assert(q('#arc-day').textContent==='Day 2 / 365','Calendar day anchored to Jan 1')
+ assert(q('#arc-date').textContent.includes('Saturday'),'Live weekday in IST')
+ const clockBefore=q('#arc-time').textContent
+ await wait(1150)
+ assert(q('#arc-time').textContent!==clockBefore,'Live seconds update')
  assert(!q('aside').textContent.includes('CanvasGradient'),'Landscape rendered')
  assert(q('.tree').width===180,'Dashboard tree rendered')
  if(location.hash==='#real'){
@@ -45,11 +50,9 @@ async function check(){
  await wait(600)
  assert(!canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(Boolean),'Motion disabled')
  d.body.classList.remove('still')
- click('[data-action=add]')
- q('dialog input').value=5
- click('dialog .primary')
- await wait(250)
- assert(q('.done'),'Habit completion')
+ for(let i=0;i<5;i++)click('[data-action=add][data-id="0"]')
+ for(let i=0;i<50&&!q('[data-card="0"].done');i++)await wait(50)
+ assert(q('[data-card="0"].done')&&!q('dialog'),'One-tap habit completion without dialog')
  if(d.body.classList.contains('light'))click('[data-action=theme]')
  assert(!d.body.classList.contains('light'),'Dark theme')
  click('[data-action=theme]')
@@ -57,7 +60,7 @@ async function check(){
  for(const width of [1280,390,320]){
   frame.width=width
   await wait(60)
-  for(const k of ['focus','journal','progress','rewards','ai','settings','home']){
+  for(const k of ['focus','journal','progress','mindset','rewards','ai','settings','home']){
    page(k)
    if(k==='progress'){
     const days=[...d.querySelectorAll('.map .cells button')]
@@ -71,6 +74,21 @@ async function check(){
    }
    assert(d.documentElement.scrollWidth<=width,k+' '+width+' '+d.documentElement.scrollWidth)
   }
+ }
+ page('mindset')
+ assert(d.querySelectorAll('.legend-card').length===29,'Hall of Legends roster')
+ click('.legend-card [data-action=mindsetHide]')
+ await wait(250)
+ assert(d.querySelectorAll('.legend-card').length===28,'Hide legend')
+ click('[data-action=mindsetHidden]')
+ assert(d.querySelectorAll('.legend-card').length===1,'Manage hidden legends')
+ click('.legend-card [data-action=mindsetHide]')
+ await wait(250)
+ click('[data-action=mindsetHidden]')
+ assert(d.querySelectorAll('.legend-card').length===29,'Restore legend')
+ for(const kind of ['exhausted','procrastinating','overwhelmed','distracted','setback']){
+  click('[data-action=resetChoose][data-kind="'+kind+'"]')
+  assert(q('.reset-plan').textContent.trim().length>0,'Emergency reset '+kind)
  }
  page('focus')
  click('[data-action=start]')
@@ -86,7 +104,7 @@ async function check(){
  click('[data-action=end]')
  page('journal')
  q('textarea').value='Journal test'
- q('form button').click()
+ q('[data-form=entry] button').click()
  await wait(250)
  page('home')
  page('journal')
@@ -247,10 +265,19 @@ async function exercise(d,assert){
  assert(q('.forest canvas'),'Completed focus')
  for(const tree of ['Fir','Maple','Sakura','Birch','Pine'])await click('button[data-tree="'+tree+'"]')
  assert((await state()).unlocked.length===5,'Shop and selection')
+ assert(d.querySelectorAll('.collection button').length===10,'Ten tree species')
  for(const status of ['later','done','discarded']){
   await click('[data-status="'+status+'"]')
   assert((await state()).notes[0].status===status,'Distraction '+status)
  }
+ await click('[data-filter=discarded]')
+ await click('[data-status=pending]')
+ assert((await state()).notes[0].status==='pending','Restore archived distraction')
+ await click('[data-filter=all]')
+ await action('editNote')
+ set('editNote','text','Edited distraction')
+ await submit('editNote')
+ assert((await state()).notes[0].text==='Edited distraction','Edit parked distraction')
  await page('journal')
  change('calendar','2027-01-02')
  set('entry','text','Updated')
@@ -258,7 +285,11 @@ async function exercise(d,assert){
  await page('home')
  await page('journal')
  assert(q('textarea').value==='Updated','Recover journal draft')
+ set('entry','title','My reflection')
+ set('entry','mood','Good')
  await submit('entry')
+ assert((await state()).entryMeta['2027-01-02'].title==='My reflection','Journal title persisted')
+ assert((await state()).entryMeta['2027-01-02'].mood==='Good','Journal mood persisted')
  await click('[data-date="2027-01-03"]')
  await click('[data-date="2027-01-02"]')
  assert(q('textarea').value==='Updated','Edit and revisit journal')
@@ -291,12 +322,9 @@ async function exercise(d,assert){
  set('settings','motion',true)
  await submit('settings')
  await page('home')
- await action('add')
- await click('dialog .primary')
- assert((await state()).days['2027-01-05'].habits[0].value===1,'Partial habit')
- await action('add')
- q('dialog input').value=4
- await click('dialog .primary')
+ await click('[data-action=add][data-id="0"]')
+ assert((await state()).days['2027-01-05'].habits[0].value===1,'One-tap partial habit')
+ for(let i=0;i<4;i++)await click('[data-action=add][data-id="0"]')
  await page('rewards')
  change('week','2027-01-04')
  await action('spin')
@@ -353,9 +381,7 @@ async function realAI(d,assert){
  mission.elements.namedItem('goals').value='Learn binary search'
  await click('[data-form=mission] button')
  await page('home')
- await click('[data-action=add]')
- q('dialog input').value=5
- await click('dialog .primary')
+ for(let i=0;i<5;i++)await click('[data-action=add][data-id="0"]')
  await page('focus')
  q('[name=minutes]').value=30
  await click('[data-action=start]')

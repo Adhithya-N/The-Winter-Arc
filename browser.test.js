@@ -49,12 +49,15 @@ try{
   '--disable-background-timer-throttling','http://127.0.0.1:'+port+'/check.html'+(real?'#real':'')
  ])
  const timeout=setTimeout(()=>report.resolve('Timed out'),real?420000:90000)
+ const exited=once(chrome,'close').catch(()=>{})
+ chrome.once('error',err=>report.resolve('Browser failed to launch: '+err.message))
+ chrome.once('close',code=>report.resolve('Browser exited before completing tests: '+code))
  const results=await report.promise
  clearTimeout(timeout)
- chrome.kill()
- await once(chrome,'close')
+ if(chrome.exitCode===null&&!chrome.killed)chrome.kill()
+ await exited.catch(()=>{})
  console.log(results)
- assert.ok(results.includes('PASS'))
+ assert.ok(results.split('\n').includes('PASS'),results)
 }finally{
  server.close()
  provider.close()

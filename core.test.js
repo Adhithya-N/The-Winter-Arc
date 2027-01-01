@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {act,initial,tick,remaining,stats,earned,balance,date,monday} from './core.js'
+import {act,initial,tick,remaining,stats,earned,balance,date,monday,arcClock} from './core.js'
 const start=Date.parse('2027-01-03T23:50:00+05:30')
 const min=60000
 test('IST Sunday to Monday, paused countdown and restored session',()=>{
@@ -68,4 +68,127 @@ test('mission, journal, unlocks and challenge claims',()=>{
  assert.throws(()=>act(s,{type:'challenge',status:'done'},start+30*min))
  assert.equal(balance(s,'diamonds'),10)
  assert.equal(s.entries[mission.start],'My notes')
+})
+
+test('parking lot stays linked to focus and supports edit, archive and restore',()=>{
+ const s=initial()
+ act(s,{type:'start',minutes:25},start)
+ const timer=structuredClone(s.timer)
+ act(s,{type:'note',text:'  Reply later  '},start+min)
+ const n=s.notes[0]
+ assert.equal(n.text,'Reply later')
+ assert.equal(n.sessionId,timer.id)
+ assert.equal(n.createdAt,start+min)
+ act(s,{type:'editNote',id:n.id,text:'Reply after focus'},start+2*min)
+ assert.equal(n.text,'Reply after focus')
+ for(const status of ['later','done','discarded','pending']){
+  act(s,{type:'mark',id:n.id,status},start+2*min)
+  assert.equal(n.status,status)
+ }
+ assert.deepEqual(s.timer,timer)
+ assert.throws(()=>act(s,{type:'note',text:'x'.repeat(2001)},start+2*min))
+ assert.throws(()=>act(s,{type:'editNote',id:'unknown',text:'No'},start+2*min))
+})
+
+test('journal metadata preserves old entries and validates title and mood',()=>{
+ const s=initial()
+ act(s,{type:'entry',date:'2027-01-01',text:'Old entry'},start)
+ act(s,{type:'entry',date:'2027-01-02',text:'New entry',title:'First snow',mood:'Good'},start)
+ assert.equal(s.entries['2027-01-01'],'Old entry')
+ assert.equal(s.entryMeta['2027-01-02'].title,'First snow')
+ assert.equal(s.entryMeta['2027-01-02'].mood,'Good')
+ assert.throws(()=>act(s,{type:'entry',date:'2027-01-02',text:'Invalid',mood:'Other'},start))
+ assert.equal(s.entries['2027-01-02'],'New entry')
+ act(s,{type:'entry',date:'2027-01-02',text:'Updated',title:'New title',mood:''},start)
+ assert.equal(s.entries['2027-01-02'],'Updated')
+ assert.equal(s.entryMeta['2027-01-02'].title,'New title')
+})
+
+test('new tree species retain cost, selection and planted session',()=>{
+ const s=initial()
+ for(const [i,name] of ['Oak','Willow','Cedar','Redwood','Jacaranda'].entries()){
+  const time=start+i*1440*min
+  assert.throws(()=>act(s,{type:'tree',tree:name},time))
+  act(s,{type:'start',minutes:400},time)
+  tick(s,time+400*min)
+  const old=balance(s,'coins')
+  act(s,{type:'tree',tree:name},time+400*min)
+  const cost=[150,180,210,260,320][i]
+  assert.equal(balance(s,'coins'),old-cost)
+  act(s,{type:'tree',tree:name},time+400*min)
+  assert.equal(balance(s,'coins'),old-cost)
+  act(s,{type:'start',minutes:1},time+400*min)
+  tick(s,time+401*min)
+  assert.equal(s.sessions.at(-1).tree,name)
+  // Spend surplus so next species starts locked and unaffordable.
+  s.ledger.push({currency:'coins',amount:-balance(s,'coins')})
+ }
+ assert.equal(s.unlocked.length,6)
+})
+
+test('mindset customization validates IDs, preserves user choices and prevents hiding every legend',async()=>{
+ const {legends,dailyLegend}=await import('./legends.js')
+ const s=initial()
+ tick(s,start)
+ const dayLegend=dailyLegend(s)
+ assert.equal(dailyLegend(s).id,dayLegend.id)
+ act(s,{type:'mindsetMentor',id:'rock-lee'},start)
+ assert.equal(dailyLegend(s).id,'rock-lee')
+ act(s,{type:'mindsetSave',id:'rock-lee'},start)
+ assert.deepEqual(s.mindset.saved,['rock-lee'])
+ act(s,{type:'mindsetPurpose',why:'  My future  ',commitment:'Small daily steps'},start)
+ assert.equal(s.mindset.why,'My future')
+ assert.throws(()=>act(s,{type:'mindsetMentor',id:'unknown'},start))
+ for(const l of legends.slice(0,-1))act(s,{type:'mindsetHide',id:l.id},start)
+ assert.equal(s.mindset.mentor,'')
+ assert.throws(()=>act(s,{type:'mindsetHide',id:legends.at(-1).id},start))
+ assert.equal(dailyLegend(JSON.parse(JSON.stringify(s))).id,legends.at(-1).id)
+ act(s,{type:'mindsetHide',id:'rock-lee'},start)
+ act(s,{type:'mindsetMentor',id:'rock-lee'},start)
+ assert.equal(dailyLegend(s).id,'rock-lee')
+})
+
+test('Winter Arc clock starts at IST midnight on Jan 1, advances daily and survives year boundary',()=>{
+ const at=iso=>arcClock(Date.parse(iso))
+ const before=at('2026-12-31T23:59:59+05:30')
+ assert.equal(before.date,'2026-12-31')
+ assert.equal(before.time,'23:59:59')
+ assert.equal(before.dayNumber,0)
+ assert.equal(before.daysUntil,1)
+ const first=at('2026-12-31T18:30:00Z')
+ assert.equal(first.date,'2027-01-01')
+ assert.equal(first.time,'00:00:00')
+ assert.match(first.label,/Friday/)
+ assert.equal(first.dayNumber,1)
+ assert.equal(at('2027-01-02T00:00:00+05:30').dayNumber,2)
+ assert.equal(at('2027-02-01T12:00:00+05:30').dayNumber,32)
+ assert.equal(at('2027-12-31T23:59:59+05:30').dayNumber,365)
+ assert.equal(at('2028-01-01T00:00:00+05:30').dayNumber,366)
+})
+test('midnight rollover preserves the previous day and creates fresh habits after missed days',()=>{
+ const before=Date.parse('2026-12-31T23:59:59+05:30')
+ let s=initial()
+ act(s,{type:'progress',id:0,amount:3},before)
+ tick(s,before+1000)
+ assert.equal(s.today,'2027-01-01')
+ assert.equal(s.days[s.today].habits[0].value,0)
+ assert.equal(s.days['2026-12-31'].habits[0].value,3)
+ act(s,{type:'progress',id:0,amount:5},before+1000)
+ s=JSON.parse(JSON.stringify(s))
+ tick(s,before+1000+4*86400000)
+ assert.equal(s.today,'2027-01-05')
+ assert.equal(arcClock(before+1000+4*86400000).dayNumber,5)
+ assert.equal(s.days['2027-01-01'].habits[0].value,5)
+ for(const d of ['2027-01-02','2027-01-03','2027-01-04','2027-01-05'])assert.equal(s.days[d].habits[0].value,0)
+ assert.equal(balance(s,'diamonds'),5)
+})
+
+test('journal permits real calendar dates independently of the 2027 challenge',()=>{
+ const s=initial()
+ for(const d of ['2026-12-31','2027-01-01','2027-01-02','2028-02-29'])act(s,{type:'entry',date:d,text:'Memory '+d},start)
+ for(const d of ['2027-02-29','2027-04-31','2027-13-01','__proto__',null])assert.throws(()=>act(s,{type:'entry',date:d,text:'Invalid'},start))
+ act(s,{type:'entry',date:'2027-01-02',text:'Edited second day'},start)
+ assert.equal(s.entries['2027-01-01'],'Memory 2027-01-01')
+ assert.equal(s.entries['2027-01-02'],'Edited second day')
+ assert.equal(Object.keys(s.entries).length,4)
 })
