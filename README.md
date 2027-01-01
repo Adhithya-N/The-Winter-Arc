@@ -1,86 +1,165 @@
-# WINTER ARC — 2027
+<div align="center">
+  <img src="arc-512.png" alt="Winter Arc mountain emblem" width="116">
 
-## Open on this laptop
+  # WINTER ARC — 2027
 
-Double-click **Winter Arc** on your Windows desktop. The shortcut opens `Winter Arc.exe` in this folder. It checks for the app at `127.0.0.1:3000`, starts Node if needed and opens a standalone Chrome or Edge window. Keep the folder in place for the shortcut to work.
+  **Discipline over motivation. Progress over perfection.**
 
-The database is `arc.sqlite`. The server stays available locally after closing the window. Arc AI unloads the model after five idle minutes. Windows restarts stop the server, and opening the shortcut starts it again. The launcher uses the existing Node installation and requires no administrator access.
+  An installable, private productivity workspace for building a consistent year.
 
-To remove the shortcut, delete it from the desktop. Your records stay in the project folder.
+  [**Open Winter Arc ↗**](https://winter-arc.adhix-winterarc.workers.dev)
+  · [Features](#features)
+  · [Architecture](#architecture)
+  · [Getting started](#getting-started)
 
-## Run from PowerShell
+  ![Status](https://img.shields.io/badge/status-deployed-139b73?style=flat-square)
+  ![Tests](https://img.shields.io/badge/automated_tests-65%2F65-139b73?style=flat-square)
+  ![Platform](https://img.shields.io/badge/platform-PWA-5865f2?style=flat-square)
+  ![Cloud](https://img.shields.io/badge/cloud-Cloudflare_Free-f5712d?style=flat-square)
+</div>
 
-Install Node.js 24 or newer. Open PowerShell in the project directory and run
+---
 
-```powershell
-npm.cmd start
+## What is Winter Arc?
+
+Winter Arc brings daily habits, deep work, personal reflections, motivation and long-term progress into a single dashboard. Built for the 2027 calendar year, it makes consistency visible without turning productivity into a competition with other people.
+
+The live version is hosted on Cloudflare and designed for up to **five invite-only accounts**. It works on a laptop or phone, and can be installed directly from a supported browser. A private access key is required to open an account; there is no public registration.
+
+## Features
+
+| Module | What it does |
+| --- | --- |
+| **Today** | Daily habit targets, one-tap progress, a live IST clock, and the calendar-based Winter Arc day number. |
+| **Focus Forest** | Persistent focus timer, breathing exercises, coins and ten unlockable tree species. |
+| **Distraction Parking Lot** | Capture thoughts during focus, then edit, resolve, archive or restore them later. |
+| **Journey** | Editable, date-based journal with titles, moods, calendar markers, search and a timeline of past entries. |
+| **Consistency** | A 365-day activity calendar with distinct mission-period highlights, progress milestones and streaks. |
+| **Rewards** | Weekly reward and accountability wheels, diamonds and configurable incentives. |
+| **Hall of Legends** | 29 portraits, original motivational messages, favorites, filters, a personal mentor and emergency reset plans. |
+| **Arc Coach** | Record-aware built-in coaching and optional Qwen-powered cloud AI. |
+| **Appearance** | Midnight dark interface; Glacier, Aurora and Sunrise light palettes; interactive snowfall and reduced-motion support. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Phone / Laptop<br/>Installable PWA"] -->|"HTTPS"| B["Cloudflare Worker"]
+    B --> C["Private access & sessions"]
+    C --> D[("Cloudflare D1<br/>Isolated user records")]
+    B --> E["Built-in Arc Coach"]
+    B -->|"Optional · explicit consent"| F["Workers AI<br/>Qwen 3.8 27B"]
+    F -. "Unavailable or quota reached" .-> E
 ```
 
-Open [the local dashboard](http://127.0.0.1:3000). Stop the server with Ctrl+C. The app uses built-in Node modules and creates `arc.sqlite` beside the source. Without access keys, this is a single local profile. The server uses the actual date in India. View the calendar under Progress. The journal and annual heatmap cover 2027.
+### Technology stack
 
-Place the official PNG at `logo.png` in the project root and reload. The built-in mountain icon appears until the file is available.
+| Layer | Technology |
+| --- | --- |
+| Frontend | HTML, CSS, vanilla JavaScript, Canvas |
+| Backend | Cloudflare Workers; Node.js 24 for local development |
+| Database | Cloudflare D1 (cloud), SQLite (local) |
+| Authentication | Invite-only access keys, hashed session tokens and secure cookies |
+| AI | Qwen 3.8 27B via Workers AI; deterministic built-in fallback |
+| Installation | Progressive Web App manifest and service worker |
+| Version control | Git and GitHub |
 
-## Daily use
+## Getting started
 
-- Settings controls habit schedules, units, targets, appearance, rewards, focus and breathing defaults, mission dates, scoring weights and AI permissions. A completion habit takes one tap. For numerical habits, tap + to add one unit immediately, with no dialog. The target caps progress.
-- Focus saves the timer on the server. A finished session earns coins at its starting rate and plants a tree. Pause preserves the remaining duration. Stop cancels the session. Hold the breathing circle or use Start for hands-free guidance. The forest supports ten species, and the parking lot captures distractions without stopping the timer. Filter, edit, resolve, archive and restore notes.
-- Rewards shows the current week and past weeks. Weeks begin Monday at midnight IST. Reaching the target unlocks one reward spin. A missed target unlocks one accountability spin after the week closes. Keep custom consequences constructive.
-- Score combines the weighted completed habit fraction and the fraction of the daily focus target reached, capped at 100%, using your weights. Each day has its own configuration snapshot. Changes to tracked habits and scoring after activity starts apply on the next day. Weekly settings lock after the first diamond. A mission counts active days toward its milestones.
-- The server fills missed days and settles completed timers on the next request. Connected browsers refresh every ten seconds. If two devices edit the same profile simultaneously, the later stale request asks you to retry. Theme and motion preferences are browser-specific.
+### Use the hosted app
 
-The Progress calendar shows normal activity in blue and mission activity in a separate customizable highlight with a reduced-motion-aware glow. The Journal saves one editable entry per calendar date in SQLite. Today opens the current IST date; previous/next day buttons, a month calendar with saved-entry markers, and a newest-first searchable timeline let you reopen past memories. Dates include weekday, day, month and year. Saved text, title and mood persist across midnight, restart and skipped days; editing one date leaves the others alone. Existing journal text and other stored records are preserved. Journal dates can extend beyond the 2027 challenge (1900–2099). Back up arc.sqlite when moving the app; a standalone preview saves only journal entries in browser storage when available.
+1. Visit [Winter Arc](https://winter-arc.adhix-winterarc.workers.dev) in Chrome or another browser supporting PWA installation.
+2. Sign in with an access key provided privately by the administrator.
+3. Install the app from the browser menu or the installation controls in Settings when supported.
+4. Use the same account on multiple devices to access your saved records. An internet connection is needed for cloud authentication and synchronization.
 
-## Arc AI on this PC
+### Run locally
 
-The installed configuration uses `AI_MODEL=arc-local` in `.env`. Start the app normally. The server loads the local model on the first request, which can take about a minute. Inference runs on this PC and needs no API key. Keep the server running during use. Settings controls AI and journal access. Disabling journal access excludes entries and past chat messages recorded with permission from future prompts. Saved answers remain visible.
+Requires **Node.js 24 or newer** and Git.
 
-To restore the local runtime on another Windows PC, run `npm.cmd install --prefix .local-ai node-llama-cpp@3.22.5 --ignore-scripts` in the project root. Save [Qwen3 4B Instruct 2507 Q4_K_M](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf) as `.local-ai/arc.gguf`. Its SHA-256 is `3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597`. The local runtime and weights are excluded from Git.
-
-Use `npm.cmd run test:ai` to exercise the real local model in Chrome with a temporary profile. Stop the main server first if video memory is limited.
-
-## Optional hosted AI
-
-Edit `.env` or copy `.env.example` if needed. Set `AI_URL` to the provider's full chat completions endpoint, `AI_MODEL` to its model name and `AI_KEY` to its bearer token if required. Restart the server. Use a provider with an OpenAI-compatible JSON response containing `choices[0].message.content`.
-
-The first dashboard visit each day requests a challenge when AI is enabled and configured. You can retry from the card. Reviews and explanations use the selected week. Hosted AI requests send activity, goals, recent conversations and distraction notes to your provider. Journal sharing starts off. Enable it in Settings to include recent entries. Disabling access stops sending journal entries in subsequent requests. Previously saved replies may still refer to them.
-
-## Optional private deployment on a separate server
-
-Use a single Node 24 service with a persistent writable disk and an HTTPS reverse proxy. Set `HOST=0.0.0.0`, `HTTPS=1`, the host's assigned `PORT`, and `ARC_DB` to an absolute path on that disk. Set `ARC_KEYS` to one long random access key per person, separated by commas. Generate each key independently with
-
-```powershell
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```bash
+git clone https://github.com/Adhithya-N/The-Winter-Arc.git
+cd The-Winter-Arc
+npm start
 ```
 
-Store keys in the host's secret settings. Start with `npm start` from the project root. Use the same key on each device to access one profile. The key identifies the profile, so retain it. Server restarts require signing back in. Back up the database regularly with the service stopped or using SQLite's backup facility. A host with ephemeral storage will lose records on redeployment.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
-## Tests and source
+On Windows PowerShell, use `npm.cmd start` if script execution policy blocks `npm`.
 
-Run `npm.cmd test` for the domain and server tests. Run `npm.cmd run test:browser` for the Chrome smoke suite. Set the `CHROME` environment variable to the executable path if Chrome is installed elsewhere. Both suites use isolated databases and the server suite uses a local test AI endpoint. Allow local loopback connections.
+The local version creates its own SQLite database and works without a Cloudflare account. Local and hosted data are separate; a transfer is not automatic. The built-in coach does not need a model download or API key. Optional local-model settings are documented in [.env.example](.env.example) and the project history.
 
-- `core.js` handles the calendar, scores, timers and rewards.
-- `server.js` handles access, SQLite transactions, synchronization and provider calls.
-- `index.html`, `app.js`, `style.css` and `art.js` implement the interface and animations.
-- `core.test.js`, `server.test.js`, `ui.test.js`, `browser.test.js`, `check.html` and `check.js` contain the tests.
+## AI and privacy
 
+The built-in Arc Coach provides habit recommendations, focus plans, weekly reviews and constructive recovery suggestions even when the hosted model is unavailable.
 
-### Mindset / Hall of Legends
-Open Mindset or the daily card on Today. The 29-person roster can be searched, filtered, saved, hidden/restored, or pinned as a mentor. The original Winter Arc messages are thematic prompts, **not authentic quotations** by the depicted individuals. Save a personal WHY and realistic commitment; these are stored in the same private SQLite profile. Emergency reset offers five supportive situational plans, including permission to rest, and links back to focus or journal. Light mode has Glacier, Aurora and Sunrise palettes, stored in browser preferences; the existing motion setting still applies.
+Cloud AI is optional and is limited to **four hosted attempts per account per UTC day**, with a shared maximum of twenty attempts across the app. The user's chat and a bounded productivity summary are sent only when cloud AI is enabled for that profile. Recent journal excerpts require separate consent, which is off by default. Distraction text, credentials and whole-profile records are excluded from hosted AI requests.
 
-All 29 legends now use independent 512 × 512 JPEG files with eager image loading. Seventeen are generated illustrations, not verified photographs; the other twelve are reference thumbnails with source links and attribution. Shared CSS sprite sheets have been removed from the app and preview to prevent missing portraits. All 29 portraits can render offline; monograms are retained only as a last-resort fallback for damaged/missing files. Review image rights and replace with properly licensed or personally supplied images before any public or commercial deployment.
+The current deployment uses the Cloudflare Workers Free plan; quota limits and availability apply. The source does not automatically enable hosted AI for a fresh deployment. See [Cloudflare AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) and the [cloud implementation notes](cloud/README.md) for details.
 
-Update installation: extract this package into your existing Winter Arc project directory and replace the listed source files. Do not delete your database, .env, or local AI files. Run `npm test` and `npm start` from the project root. The browser integration check requires Chrome with `CHROME` set to its executable if different from the Windows default. The standalone demo uses isolated temporary data, your real-time device clock, and the built-in coach; it does not connect to your database.
+## Security and data
 
-### Live year clock
-Every section shows local Indian Standard Time (24-hour, seconds), weekday, date, and the calendar-based Winter Arc day number. Before Jan 1, 2027 it shows the days until launch. Jan 1 is Day 1, Jan 2 is Day 2, and Dec 31 is Day 365. The count continues after the year if the project remains open; the mission/calendar/journal views still target 2027. At IST midnight the app refreshes daily habit state automatically. Closing the app or missing days does not reset the number. The server's system clock is authoritative; keep Windows automatic date/time enabled.
+- Each user has a separate cloud profile and a cryptographically random private access key.
+- Only the access-key and session-token hashes are stored in D1.
+- Authentication uses time-limited, secure HTTP-only cookies, rate-limited login attempts and explicit sign-out.
+- Revision-checked writes prevent a stale device from silently overwriting a newer record.
+- The service worker caches public assets, not private API responses.
+- The production configuration, credentials, personal files and database exports are excluded from Git.
 
-### Built-in Arc Coach and model fallback
-Arc AI now works without any model download, API key, or internet. The built-in coach is a deterministic, record-aware assistant (not a generative language model). It offers daily challenges, review and shortfall explanations, emergency comebacks, and chat for progress, tomorrow’s plan, focus, habits, distractions and rewards. Optional local or hosted AI takes precedence when configured, with the built-in coach automatically answering if inference fails or the provider reaches quota. The coach status and chat messages identify the answering mode. Turning off the AI setting disables all coach requests. The standalone preview runs the same built-in logic, with demo records only.
+Account isolation is not end-to-end encryption; the infrastructure administrator can access stored records. Keep access keys and backup files private. Use the app for personal productivity, not for storing sensitive credentials.
 
-### Portrait credits
-The local photo thumbnails were retrieved in search-sized 512px JPEGs. Source and credit are shown on each card. The original thumbnails may be resized/cropped by the image index. Creative Commons licenses: https://creativecommons.org/licenses/by/2.0/ , https://creativecommons.org/licenses/by-sa/2.0/ , https://creativecommons.org/licenses/by-sa/3.0/ , https://creativecommons.org/licenses/by-sa/4.0/ . The fictional character/promotion artwork remains third-party copyrighted material: for personal project review only; replace it with rights-cleared images before public/commercial deployment. Generated portraits are illustrations, not verified photographs.
+## Testing
 
-Run `npm.cmd run test:ai` on a PC with the optional language model configured to verify actual inference for all five coach actions using a temporary in-memory profile. This command reports failure if the built-in fallback responds, rather than claiming real-model success.
+```bash
+npm test
+npm run test:cloud
+npm run build:cloud
+```
 
-### Daybreak light interface
-Light mode is intentionally a separate UI. It uses a floating horizontal navigation rail on desktop (floating bottom dock on mobile), saturated tinted glass panels, palette-specific landscape and snow colors, and quick palette controls beside the wallet. Glacier is cobalt/ice/periwinkle, Aurora is jade and lavender, and Sunrise is lilac/rose. Switch palettes immediately from any page; selection is saved in browser preferences. Dark mode retains its original sidebar and midnight styling.
+| Suite | Verified result |
+| --- | ---: |
+| Application, core, UI and local server tests | 30/30 passed |
+| Cloud adapter, authentication and AI tests | 35/35 passed |
+| Cloud asset build | 43 public assets |
+| Cloudflare deployment dry run | Passed |
+
+The automated cloud suite simulates D1 and hosted AI. It validates policies and behavior, not real provider inference or a complete live browser session. The live deployment and installation were confirmed by the project owner.
+
+Additional checks: `npm run test:browser` uses an installed Chrome executable; `npm run test:ai` is for an optional configured local model. On PowerShell, set `$env:FORCE_COLOR = "0"` before running tests if colored port output causes local HTTP test URLs to fail.
+
+## Project structure
+
+```text
+Winter-Arc/
+├── index.html              # PWA entry point
+├── app.js                  # UI, navigation and interaction
+├── core.js / actions.js    # Scheduling, habits, focus and rewards
+├── style.css / art.js      # Theme, forest and animations
+├── legends.js / portraits.js
+├── coach.js                # Built-in productivity coach
+├── server.js               # Local Node.js backend
+├── manifest.webmanifest / sw.js
+├── cloud/
+│   ├── worker.js           # Production Worker
+│   ├── auth.js / store.js  # Authentication and D1 persistence
+│   ├── ai.js               # Optional hosted model and quota controls
+│   ├── schema.sql          # Non-destructive database schema
+│   └── wrangler.template.jsonc
+└── *.test.js               # Regression and UI coverage
+```
+
+For your own deployment, start from the safe configuration template and [cloud implementation notes](cloud/README.md). Create your own D1 binding, private authentication secret and user accounts before publishing. The live deployment configuration is intentionally not committed.
+
+## Portraits and credits
+
+The Hall of Legends is a personal motivational feature. Its messages are original thematic writing, **not authenticated quotations** by the people or characters shown. The bundled portraits include generated illustrations and third-party reference imagery. Source attribution is maintained in [portraits.js](portraits.js); generated illustrations are not verified photographs. Review and replace any assets without appropriate rights before broader public or commercial distribution.
+
+---
+
+<div align="center">
+
+**Built by [Adhithya N](https://github.com/Adhithya-N)**
+
+*One day at a time. One promise kept. One stronger version of yourself.*
+
+</div>
